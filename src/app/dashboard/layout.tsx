@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { UtensilsCrossed, MonitorSmartphone, QrCode } from "lucide-react";
+import { requireTenantSession } from "@/server/auth";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const session = await requireTenantSession();
+
   return (
     <div className="relative flex min-h-screen bg-gradient-to-br from-indigo-50/70 via-slate-50 to-orange-50/50 text-slate-900">
       {/* Subtle Ambient Background Glow */}
@@ -29,9 +32,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </div>
 
-        <SidebarNav />
+        <SidebarNav role={session.role} />
 
-        <div className="border-t border-slate-100/80 p-4">
+        <div className="space-y-2 border-t border-slate-100/80 p-4">
+          <div className="flex items-center justify-between px-1 text-[11px]">
+            <span className="font-semibold text-slate-400">Access Role</span>
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-extrabold text-indigo-700">
+              {session.role}
+            </span>
+          </div>
           <LogoutButton />
         </div>
       </aside>

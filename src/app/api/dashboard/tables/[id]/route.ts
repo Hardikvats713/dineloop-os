@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/server/db";
-import { getSession } from "@/server/auth";
+import { requireApiSession } from "@/server/auth";
 
 export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiSession(["OWNER", "MANAGER"]);
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   const deleted = await db.table.deleteMany({

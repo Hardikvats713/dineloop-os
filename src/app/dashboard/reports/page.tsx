@@ -13,7 +13,7 @@ const PAYMENT_STYLES: Record<string, { bar: string; badge: string }> = {
 };
 
 export default async function DashboardReportsPage() {
-  const session = await requireTenantSession();
+  const session = await requireTenantSession(["OWNER", "MANAGER"]);
 
   const orders = await db.order.findMany({
     where: {

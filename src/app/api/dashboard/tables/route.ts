@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { getSession } from "@/server/auth";
+import { requireApiSession } from "@/server/auth";
 
 const createTableSchema = z.object({
   label: z.string().trim().min(1, "Table name is required").max(40),
 });
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiSession(["OWNER", "MANAGER"]);
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   let body: unknown;
   try {

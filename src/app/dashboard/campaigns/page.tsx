@@ -10,7 +10,7 @@ import { CampaignTemplatesEditor } from "@/components/dashboard/campaign-templat
 export const dynamic = "force-dynamic";
 
 export default async function CampaignsPage() {
-  const session = await requireTenantSession();
+  const session = await requireTenantSession(["OWNER", "MANAGER"]);
 
   const [restaurant, savedConfigs, logs] = await Promise.all([
     db.restaurant.findUnique({

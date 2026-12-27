@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
-import { getSession } from "@/server/auth";
+import { requireApiSession } from "@/server/auth";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiSession();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const [orders, openSessions] = await Promise.all([
     db.order.findMany({

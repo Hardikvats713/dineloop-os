@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { getSession } from "@/server/auth";
+import { requireApiSession } from "@/server/auth";
 
 const patchSchema = z.object({
   isAvailable: z.boolean().optional(),
@@ -16,10 +16,9 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiSession();
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   let body: unknown;
@@ -32,6 +31,21 @@ export async function PATCH(
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+
+  const isAvailabilityOnly =
+    parsed.data.isAvailable !== undefined &&
+    parsed.data.category === undefined &&
+    parsed.data.name === undefined &&
+    parsed.data.description === undefined &&
+    parsed.data.priceRupees === undefined &&
+    parsed.data.isVeg === undefined;
+
+  if (!isAvailabilityOnly && session.role === "STAFF") {
+    return NextResponse.json(
+      { error: "Only owners or managers can edit menu details" },
+      { status: 403 },
+    );
   }
 
   const existing = await db.menuItem.findFirst({
@@ -63,10 +77,9 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiSession(["OWNER", "MANAGER"]);
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { id } = await context.params;
   const existing = await db.menuItem.findFirst({

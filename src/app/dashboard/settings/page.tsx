@@ -6,7 +6,7 @@ import { SettingsPanel } from "@/components/dashboard/settings-panel";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardSettingsPage() {
-  const session = await requireTenantSession();
+  const session = await requireTenantSession(["OWNER", "MANAGER"]);
 
   const [restaurant, members] = await Promise.all([
     db.restaurant.findUnique({

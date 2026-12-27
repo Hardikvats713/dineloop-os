@@ -1,7 +1,15 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken, type SessionPayload } from "@/lib/auth";
 import { db } from "@/server/db";
+
+export type MemberRole = SessionPayload["role"];
+
+export function hasRole(role: MemberRole, allowed?: MemberRole[]): boolean {
+  if (!allowed || allowed.length === 0) return true;
+  return allowed.includes(role);
+}
 
 export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
@@ -10,15 +18,9 @@ export async function getSession(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-/**
- * Verifies session and active membership in PostgreSQL.
- * Redirects to /login for server components when unauthenticated.
- */
-export async function requireTenantSession(): Promise<SessionPayload> {
+async function resolveVerifiedMembership(): Promise<SessionPayload | null> {
   const session = await getSession();
-  if (!session) {
-    redirect("/login");
-  }
+  if (!session) return null;
 
   try {
     const membership = await db.restaurantMember.findUnique({
@@ -31,12 +33,58 @@ export async function requireTenantSession(): Promise<SessionPayload> {
       select: { role: true },
     });
 
-    if (!membership) {
-      redirect("/login");
-    }
-
+    if (!membership) return null;
+    // Always trust the live role from PostgreSQL over the cookie payload.
     return { ...session, role: membership.role };
   } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies signed session + active tenant membership in PostgreSQL.
+ * If allowedRoles is provided and the user's role is not permitted, redirects to /dashboard/orders.
+ */
+export async function requireTenantSession(allowedRoles?: MemberRole[]): Promise<SessionPayload> {
+  const verified = await resolveVerifiedMembership();
+  if (!verified) {
     redirect("/login");
   }
+
+  if (!hasRole(verified.role, allowedRoles)) {
+    redirect("/dashboard/orders");
+  }
+
+  return verified;
+}
+
+/**
+ * API route guard: verifies signed session + live DB membership + optional RBAC roles.
+ * Guarantees strict tenant isolation (restaurantId comes ONLY from the verified session).
+ */
+export async function requireApiSession(
+  allowedRoles?: MemberRole[],
+): Promise<
+  | { ok: true; session: SessionPayload }
+  | { ok: false; response: NextResponse }
+> {
+  const verified = await resolveVerifiedMembership();
+  if (!verified) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+    };
+  }
+
+  if (!hasRole(verified.role, allowedRoles)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Forbidden: insufficient permissions for this action" },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { ok: true, session: verified };
 }

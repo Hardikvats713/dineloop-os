@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { getSession } from "@/server/auth";
+import { requireApiSession } from "@/server/auth";
 import { hashPassword } from "@/lib/auth";
 import { emailSchema } from "@/lib/validators/common";
 
@@ -13,13 +13,9 @@ const addStaffSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (session.role !== "OWNER") {
-    return NextResponse.json({ error: "Only owners can add staff" }, { status: 403 });
-  }
+  const auth = await requireApiSession(["OWNER"]);
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   let body: unknown;
   try {
