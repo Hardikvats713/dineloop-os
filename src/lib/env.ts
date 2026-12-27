@@ -1,0 +1,29 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1).default("postgresql://postgres:postgres@localhost:5432/restaurant_saas"),
+  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  AUTH_SECRET: z.string().min(16).default("dev-only-secret-change-in-production"),
+  CRON_SECRET: z.string().min(8).default("dev-cron-secret"),
+  WHATSAPP_PROVIDER: z.enum(["mock", "meta"]).default("mock"),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+});
+
+export const env = envSchema.parse({
+  NODE_ENV: process.env.NODE_ENV,
+  DATABASE_URL: process.env.DATABASE_URL,
+  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  AUTH_SECRET: process.env.AUTH_SECRET,
+  CRON_SECRET: process.env.CRON_SECRET,
+  WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER,
+  WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+  WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN,
+  WHATSAPP_APP_SECRET: process.env.WHATSAPP_APP_SECRET,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+});

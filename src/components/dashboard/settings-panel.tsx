@@ -1,0 +1,285 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Settings, UserPlus, CheckCircle2, ExternalLink } from "lucide-react";
+
+interface StaffMemberRow {
+  id: string;
+  role: string;
+  user: { id: string; name: string; email: string };
+}
+
+interface SettingsPanelProps {
+  restaurant: {
+    name: string;
+    slug: string;
+    phone: string | null;
+    address: string | null;
+    gstNumber: string | null;
+    timezone: string;
+    whatsappPhoneId: string | null;
+  };
+  members: StaffMemberRow[];
+  canEditSettings: boolean;
+  canManageStaff: boolean;
+}
+
+export function SettingsPanel({
+  restaurant,
+  members: initialMembers,
+  canEditSettings,
+  canManageStaff,
+}: SettingsPanelProps) {
+  const [name, setName] = useState(restaurant.name);
+  const [phone, setPhone] = useState(restaurant.phone ?? "");
+  const [address, setAddress] = useState(restaurant.address ?? "");
+  const [gstNumber, setGstNumber] = useState(restaurant.gstNumber ?? "");
+  const [timezone, setTimezone] = useState(restaurant.timezone);
+  const [whatsappPhoneId, setWhatsappPhoneId] = useState(restaurant.whatsappPhoneId ?? "");
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  const [members, setMembers] = useState(initialMembers);
+  const [staffName, setStaffName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [staffRole, setStaffRole] = useState<"STAFF" | "MANAGER">("STAFF");
+  const [staffError, setStaffError] = useState<string | null>(null);
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavedMsg(null);
+    const res = await fetch("/api/dashboard/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        phone,
+        address,
+        gstNumber,
+        timezone,
+        whatsappPhoneId,
+      }),
+    });
+    if (res.ok) {
+      setSavedMsg("Restaurant details saved.");
+    }
+  }
+
+  async function addStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setStaffError(null);
+    const res = await fetch("/api/dashboard/staff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: staffName,
+        email: staffEmail,
+        password: staffPassword,
+        role: staffRole,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStaffError(data.error || "Could not add staff");
+      return;
+    }
+    setMembers((prev) => {
+      const exists = prev.some((m) => m.id === data.member.id);
+      return exists
+        ? prev.map((m) => (m.id === data.member.id ? data.member : m))
+        : [...prev, data.member];
+    });
+    setStaffName("");
+    setStaffEmail("");
+    setStaffPassword("");
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-lg font-bold text-slate-900">Restaurant Profile</h2>
+          </div>
+          <Link
+            href={`/r/${restaurant.slug}`}
+            target="_blank"
+            className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+          >
+            /r/{restaurant.slug}
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+        </div>
+
+        <form onSubmit={saveSettings} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600">Cafe / Restaurant Name</label>
+            <input
+              type="text"
+              disabled={!canEditSettings}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-100"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600">Phone Number</label>
+              <input
+                type="tel"
+                disabled={!canEditSettings}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600">
+                GSTIN (Printed on Bills)
+              </label>
+              <input
+                type="text"
+                disabled={!canEditSettings}
+                value={gstNumber}
+                onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
+                placeholder="22AAAAA0000A1Z5"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-indigo-500 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600">Outlet Address</label>
+            <input
+              type="text"
+              disabled={!canEditSettings}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Shop 4, Indiranagar, Bengaluru"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-100"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600">Timezone</label>
+              <input
+                type="text"
+                disabled={!canEditSettings}
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600">
+                WhatsApp Phone ID
+              </label>
+              <input
+                type="text"
+                disabled={!canEditSettings}
+                value={whatsappPhoneId}
+                onChange={(e) => setWhatsappPhoneId(e.target.value)}
+                placeholder="Meta Cloud API ID"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          {savedMsg && (
+            <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" />
+              {savedMsg}
+            </p>
+          )}
+
+          {canEditSettings && (
+            <button
+              type="submit"
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+            >
+              Save Profile
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex items-center gap-2">
+          <UserPlus className="h-5 w-5 text-indigo-600" />
+          <h2 className="text-lg font-bold text-slate-900">Team &amp; Staff Logins</h2>
+        </div>
+
+        <ul className="mt-4 divide-y divide-slate-100 text-sm">
+          {members.map((m) => (
+            <li key={m.id} className="flex items-center justify-between py-2.5">
+              <div>
+                <p className="font-medium text-slate-900">{m.user.name}</p>
+                <p className="text-xs text-slate-500">{m.user.email}</p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                {m.role}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {canManageStaff && (
+          <form onSubmit={addStaff} className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Add Staff / Manager
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                required
+                value={staffName}
+                onChange={(e) => setStaffName(e.target.value)}
+                placeholder="Full name"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+              />
+              <input
+                type="email"
+                required
+                value={staffEmail}
+                onChange={(e) => setStaffEmail(e.target.value)}
+                placeholder="staff@brewhouse.in"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={staffPassword}
+                onChange={(e) => setStaffPassword(e.target.value)}
+                placeholder="Password (min 6 chars)"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+              />
+              <select
+                value={staffRole}
+                onChange={(e) => setStaffRole(e.target.value as "STAFF" | "MANAGER")}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
+              >
+                <option value="STAFF">STAFF (Kitchen / Counter)</option>
+                <option value="MANAGER">MANAGER</option>
+              </select>
+            </div>
+            {staffError && <p className="text-xs font-medium text-red-600">{staffError}</p>}
+            <button
+              type="submit"
+              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Add Team Member
+            </button>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}

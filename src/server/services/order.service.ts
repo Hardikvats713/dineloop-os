@@ -1,0 +1,191 @@
+import type { CouponType } from "@prisma/client";
+import { db } from "@/server/db";
+
+const DISCOUNT_PERCENT_BY_TYPE: Record<CouponType, number> = {
+  WELCOME: 10,
+  WINBACK: 15,
+  BIRTHDAY: 20,
+  MANUAL: 10,
+};
+
+export function calculateDiscountPaise(subtotalPaise: number, couponType: CouponType): number {
+  const pct = DISCOUNT_PERCENT_BY_TYPE[couponType] ?? 10;
+  return Math.round((subtotalPaise * pct) / 100);
+}
+
+/**
+ * Standard Indian restaurant 5% GST (2.5% CGST + 2.5% SGST).
+ */
+export function calculateGstPaise(taxablePaise: number): number {
+  if (taxablePaise <= 0) return 0;
+  return Math.round(taxablePaise * 0.05);
+}
+
+export function generateInvoiceNumber(): string {
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+  return `INV-${datePart}-${rand}`;
+}
+
+export async function placeTableOrder(params: {
+  restaurantSlug: string;
+  tableToken?: string;
+  guestName: string;
+  items: Array<{ menuItemId: string; quantity: number }>;
+  couponCode?: string;
+  notes?: string;
+}) {
+  const restaurant = await db.restaurant.findFirst({
+    where: { slug: params.restaurantSlug, isActive: true },
+    select: { id: true },
+  });
+  if (!restaurant) {
+    throw new Error("Restaurant not found");
+  }
+
+  let tableId: string | null = null;
+  if (params.tableToken) {
+    const table = await db.table.findFirst({
+      where: { restaurantId: restaurant.id, qrToken: params.tableToken },
+      select: { id: true },
+    });
+    tableId = table?.id ?? null;
+  }
+
+  const menuItemIds = [...new Set(params.items.map((i) => i.menuItemId))];
+  const dbItems = await db.menuItem.findMany({
+    where: {
+      restaurantId: restaurant.id,
+      id: { in: menuItemIds },
+      isAvailable: true,
+    },
+    select: { id: true, name: true, pricePaise: true },
+  });
+
+  const itemById = new Map(dbItems.map((m) => [m.id, m]));
+  if (itemById.size !== menuItemIds.length) {
+    throw new Error("One or more selected menu items are unavailable");
+  }
+
+  let subtotalPaise = 0;
+  const orderItemsData = params.items.map((reqItem) => {
+    const menu = itemById.get(reqItem.menuItemId)!;
+    subtotalPaise += menu.pricePaise * reqItem.quantity;
+    return {
+      menuItemId: menu.id,
+      name: menu.name,
+      unitPaise: menu.pricePaise,
+      quantity: reqItem.quantity,
+    };
+  });
+
+  const normalizedCoupon = params.couponCode?.trim().toUpperCase();
+
+  return db.$transaction(async (tx) => {
+    let discountPaise = 0;
+    let appliedCode: string | null = null;
+
+    if (normalizedCoupon) {
+      const coupon = await tx.coupon.findFirst({
+        where: {
+          restaurantId: restaurant.id,
+          code: normalizedCoupon,
+          redeemedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true, code: true, type: true },
+      });
+
+      if (!coupon) {
+        throw new Error("Coupon code is invalid, expired, or already used");
+      }
+
+      const redeemed = await tx.coupon.updateMany({
+        where: { id: coupon.id, redeemedAt: null },
+        data: { redeemedAt: new Date() },
+      });
+
+      if (redeemed.count === 0) {
+        throw new Error("Coupon was already redeemed");
+      }
+
+      discountPaise = calculateDiscountPaise(subtotalPaise, coupon.type);
+      appliedCode = coupon.code;
+    }
+
+    let tableSession = tableId
+      ? await tx.tableSession.findFirst({
+          where: { restaurantId: restaurant.id, tableId, status: "OPEN" },
+          select: { id: true },
+        })
+      : null;
+
+    if (!tableSession) {
+      tableSession = await tx.tableSession.create({
+        data: {
+          restaurantId: restaurant.id,
+          tableId,
+          status: "OPEN",
+        },
+        select: { id: true },
+      });
+    }
+
+    const taxablePaise = Math.max(0, subtotalPaise - discountPaise);
+    const taxPaise = calculateGstPaise(taxablePaise);
+    const totalPaise = taxablePaise + taxPaise;
+
+    const order = await tx.order.create({
+      data: {
+        restaurantId: restaurant.id,
+        tableSessionId: tableSession.id,
+        invoiceNumber: generateInvoiceNumber(),
+        orderType: "DINE_IN",
+        paymentMethod: "UNPAID",
+        guestName: params.guestName.trim(),
+        subtotalPaise,
+        taxPaise,
+        discountPaise,
+        totalPaise,
+        couponCode: appliedCode,
+        notes: params.notes?.trim() || null,
+        items: { create: orderItemsData },
+      },
+      include: { items: true },
+    });
+
+    return order;
+  });
+}
+
+export async function getActiveTableOrders(params: {
+  restaurantSlug: string;
+  tableToken?: string;
+}) {
+  if (!params.tableToken) return [];
+
+  const restaurant = await db.restaurant.findFirst({
+    where: { slug: params.restaurantSlug, isActive: true },
+    select: { id: true },
+  });
+  if (!restaurant) return [];
+
+  const table = await db.table.findFirst({
+    where: { restaurantId: restaurant.id, qrToken: params.tableToken },
+    select: { id: true },
+  });
+  if (!table) return [];
+
+  const session = await db.tableSession.findFirst({
+    where: { restaurantId: restaurant.id, tableId: table.id, status: "OPEN" },
+    include: {
+      orders: {
+        where: { status: { not: "CANCELLED" } },
+        orderBy: { createdAt: "desc" },
+        include: { items: true },
+      },
+    },
+  });
+
+  return session?.orders ?? [];
+}

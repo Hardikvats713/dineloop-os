@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/birthday-sweep",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/winback-sweep",
+      "schedule": "45 3 * * *"
+    }
+  ]
+}

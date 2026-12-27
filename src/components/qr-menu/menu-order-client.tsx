@@ -1,0 +1,328 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Minus, ShoppingBag, Clock, CheckCircle2 } from "lucide-react";
+import { formatPaiseToInr } from "@/lib/currency";
+
+export interface PublicMenuItem {
+  id: string;
+  category: string;
+  name: string;
+  description: string | null;
+  pricePaise: number;
+  isVeg: boolean;
+}
+
+interface ActiveOrderItem {
+  id: string;
+  name: string;
+  unitPaise: number;
+  quantity: number;
+}
+
+interface ActiveOrder {
+  id: string;
+  guestName: string;
+  status: "PENDING" | "PREPARING" | "READY" | "SERVED" | "CANCELLED";
+  totalPaise: number;
+  discountPaise: number;
+  couponCode: string | null;
+  items: ActiveOrderItem[];
+}
+
+interface MenuOrderClientProps {
+  restaurantSlug: string;
+  tableToken?: string;
+  items: PublicMenuItem[];
+}
+
+export function MenuOrderClient({
+  restaurantSlug,
+  tableToken,
+  items,
+}: MenuOrderClientProps) {
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [guestName, setGuestName] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [justPlaced, setJustPlaced] = useState(false);
+  const [tableOrders, setTableOrders] = useState<ActiveOrder[]>([]);
+
+  const fetchTableOrders = useCallback(async () => {
+    if (!tableToken) return;
+    try {
+      const res = await fetch(
+        `/api/public/orders?slug=${encodeURIComponent(restaurantSlug)}&table=${encodeURIComponent(tableToken)}`,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { orders: ActiveOrder[] };
+        setTableOrders(data.orders);
+      }
+    } catch {
+      // Ignore transient polling errors
+    }
+  }, [restaurantSlug, tableToken]);
+
+  useEffect(() => {
+    void fetchTableOrders();
+    if (!tableToken) return;
+    const timer = setInterval(() => void fetchTableOrders(), 8000);
+    return () => clearInterval(timer);
+  }, [fetchTableOrders, tableToken]);
+
+  function updateQty(id: string, delta: number) {
+    setCart((prev) => {
+      const next = (prev[id] ?? 0) + delta;
+      if (next <= 0) {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      }
+      return { ...prev, [id]: next };
+    });
+  }
+
+  const cartEntries = Object.entries(cart)
+    .map(([id, qty]) => {
+      const item = items.find((m) => m.id === id);
+      return item ? { item, qty } : null;
+    })
+    .filter((x): x is { item: PublicMenuItem; qty: number } => x !== null);
+
+  const cartTotalPaise = cartEntries.reduce(
+    (sum, entry) => sum + entry.item.pricePaise * entry.qty,
+    0,
+  );
+  const totalCount = cartEntries.reduce((sum, entry) => sum + entry.qty, 0);
+
+  async function handlePlaceOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (cartEntries.length === 0) return;
+    setError(null);
+    setJustPlaced(false);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/public/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantSlug,
+          tableToken,
+          guestName: guestName || "Guest",
+          couponCode: couponCode || undefined,
+          notes: notes || undefined,
+          items: cartEntries.map((e) => ({ menuItemId: e.item.id, quantity: e.qty })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not place order");
+        return;
+      }
+      setCart({});
+      setCouponCode("");
+      setNotes("");
+      setJustPlaced(true);
+      if (tableToken) {
+        await fetchTableOrders();
+      } else {
+        setTableOrders((prev) => [data.order, ...prev]);
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const categories = new Map<string, PublicMenuItem[]>();
+  for (const item of items) {
+    const list = categories.get(item.category) ?? [];
+    list.push(item);
+    categories.set(item.category, list);
+  }
+
+  const runningTableBill = tableOrders.reduce((sum, o) => sum + o.totalPaise, 0);
+
+  return (
+    <div className="space-y-8">
+      {tableOrders.length > 0 && (
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-indigo-900">
+              <Clock className="h-4 w-4" />
+              <h2 className="text-sm font-bold">Active Table Orders</h2>
+            </div>
+            <span className="text-sm font-bold text-indigo-900">
+              Bill: {formatPaiseToInr(runningTableBill)}
+            </span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {tableOrders.map((order) => (
+              <div
+                key={order.id}
+                className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs shadow-2xs"
+              >
+                <div>
+                  <span className="font-semibold text-stone-900">{order.guestName}: </span>
+                  <span className="text-stone-600">
+                    {order.items.map((i) => `${i.quantity}x ${i.name}`).join(", ")}
+                  </span>
+                </div>
+                <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                  {order.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {justPlaced && (
+        <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          Order sent to the kitchen! Your items are being prepared.
+        </div>
+      )}
+
+      {categories.size === 0 ? (
+        <p className="text-center text-sm text-stone-500">Menu items coming soon.</p>
+      ) : (
+        Array.from(categories.entries()).map(([category, catItems]) => (
+          <div key={category}>
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-stone-500">
+              {category}
+            </h2>
+            <div className="space-y-3">
+              {catItems.map((item) => {
+                const qty = cart[item.id] ?? 0;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          title={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
+                          className={`inline-block h-3 w-3 shrink-0 rounded-xs border p-0.5 ${
+                            item.isVeg ? "border-emerald-600" : "border-red-600"
+                          }`}
+                        >
+                          <span
+                            className={`block h-full w-full rounded-full ${
+                              item.isVeg ? "bg-emerald-600" : "bg-red-600"
+                            }`}
+                          />
+                        </span>
+                        <h3 className="font-semibold text-stone-900">{item.name}</h3>
+                      </div>
+                      {item.description && (
+                        <p className="mt-1 text-xs text-stone-500">{item.description}</p>
+                      )}
+                      <p className="mt-1.5 text-sm font-bold text-stone-900">
+                        {formatPaiseToInr(item.pricePaise)}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      {qty === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.id, 1)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-900 hover:bg-stone-100"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Add
+                        </button>
+                      ) : (
+                        <div className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-2 py-1 text-white">
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id, -1)}
+                            className="p-1 hover:text-amber-400"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="min-w-4 text-center text-xs font-bold">{qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id, 1)}
+                            className="p-1 hover:text-amber-400"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))
+      )}
+
+      {totalCount > 0 && (
+        <form
+          onSubmit={handlePlaceOrder}
+          className="sticky bottom-4 rounded-2xl border border-stone-300 bg-white p-4 shadow-lg"
+        >
+          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div className="flex items-center gap-2 font-bold text-stone-900">
+              <ShoppingBag className="h-4 w-4 text-amber-600" />
+              <span>
+                {totalCount} {totalCount === 1 ? "Item" : "Items"}
+              </span>
+            </div>
+            <span className="text-base font-bold text-stone-900">
+              {formatPaiseToInr(cartTotalPaise)}
+            </span>
+          </div>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input
+              type="text"
+              required
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder="Your name (e.g. Aarav)"
+              className="rounded-xl border border-stone-300 px-3 py-2 text-xs outline-none focus:border-amber-500"
+            />
+            <input
+              type="text"
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+              placeholder="Coupon code (optional)"
+              className="rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs uppercase outline-none focus:border-amber-500"
+            />
+          </div>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Cooking notes (e.g. less sugar, extra hot)"
+            className="mt-2 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs outline-none focus:border-amber-500"
+          />
+
+          {error && (
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-3 w-full rounded-xl bg-stone-900 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-60"
+          >
+            {submitting ? "Sending to Kitchen..." : `Place Order (${formatPaiseToInr(cartTotalPaise)})`}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

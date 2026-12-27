@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation";
+import { db } from "@/server/db";
+import { requireTenantSession } from "@/server/auth";
+import { PosTerminal } from "@/components/dashboard/pos-terminal";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPosPage() {
+  const session = await requireTenantSession();
+
+  const [restaurant, tables, openSessions, menuItems] = await Promise.all([
+    db.restaurant.findUnique({
+      where: { id: session.restaurantId },
+      select: { name: true, phone: true, address: true, gstNumber: true },
+    }),
+    db.table.findMany({
+      where: { restaurantId: session.restaurantId },
+      orderBy: { label: "asc" },
+      select: { id: true, label: true },
+    }),
+    db.tableSession.findMany({
+      where: { restaurantId: session.restaurantId, status: "OPEN" },
+      include: {
+        orders: {
+          where: { status: { not: "CANCELLED" } },
+          select: { totalPaise: true },
+        },
+      },
+    }),
+    db.menuItem.findMany({
+      where: { restaurantId: session.restaurantId, isAvailable: true },
+      orderBy: [{ category: "asc" }, { name: "asc" }],
+      select: { id: true, category: true, name: true, pricePaise: true, isVeg: true },
+    }),
+  ]);
+
+  if (!restaurant) {
+    notFound();
+  }
+
+  const sessionByTableId = new Map(
+    openSessions
+      .filter((s) => s.tableId)
+      .map((s) => [
+        s.tableId!,
+        {
+          id: s.id,
+          runningTotalPaise: s.orders.reduce((sum, o) => sum + o.totalPaise, 0),
+        },
+      ]),
+  );
+
+  return (
+    <PosTerminal
+      restaurantName={restaurant.name}
+      restaurantPhone={restaurant.phone}
+      restaurantAddress={restaurant.address}
+      restaurantGstNumber={restaurant.gstNumber}
+      tables={tables.map((t) => {
+        const open = sessionByTableId.get(t.id);
+        return {
+          id: t.id,
+          label: t.label,
+          openSessionId: open?.id ?? null,
+          runningTotalPaise: open?.runningTotalPaise ?? 0,
+        };
+      })}
+      menuItems={menuItems}
+    />
+  );
+}

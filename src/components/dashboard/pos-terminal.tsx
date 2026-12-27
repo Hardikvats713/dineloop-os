@@ -1,0 +1,536 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  Plus,
+  Minus,
+  Printer,
+  ChefHat,
+  CreditCard,
+  Banknote,
+  Smartphone,
+  CheckCircle2,
+} from "lucide-react";
+import { formatPaiseToInr } from "@/lib/currency";
+
+interface PosMenuItem {
+  id: string;
+  category: string;
+  name: string;
+  pricePaise: number;
+  isVeg: boolean;
+}
+
+interface PosTable {
+  id: string;
+  label: string;
+  openSessionId: string | null;
+  runningTotalPaise: number;
+}
+
+interface PosTerminalProps {
+  restaurantName: string;
+  restaurantPhone?: string | null;
+  restaurantAddress?: string | null;
+  restaurantGstNumber?: string | null;
+  tables: PosTable[];
+  menuItems: PosMenuItem[];
+}
+
+interface ReceiptPreview {
+  invoiceNumber: string;
+  guestName: string;
+  orderType: string;
+  tableLabel: string;
+  paymentMethod: string;
+  subtotalPaise: number;
+  taxPaise: number;
+  discountPaise: number;
+  totalPaise: number;
+  items: Array<{ name: string; quantity: number; unitPaise: number }>;
+}
+
+export function PosTerminal({
+  restaurantName,
+  restaurantPhone,
+  restaurantAddress,
+  restaurantGstNumber,
+  tables,
+  menuItems,
+}: PosTerminalProps) {
+  const router = useRouter();
+  const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN");
+  const [selectedTableId, setSelectedTableId] = useState<string>(tables[0]?.id ?? "");
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [guestName, setGuestName] = useState("Walk-In Guest");
+  const [couponCode, setCouponCode] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"UPI" | "CASH" | "CARD">("UPI");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptPreview | null>(null);
+
+  const categories = useMemo(
+    () => ["ALL", ...Array.from(new Set(menuItems.map((m) => m.category)))],
+    [menuItems],
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return menuItems.filter((item) => {
+      if (selectedCategory !== "ALL" && item.category !== selectedCategory) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [menuItems, search, selectedCategory]);
+
+  const cartEntries = useMemo(
+    () =>
+      Object.entries(cart)
+        .map(([id, qty]) => {
+          const item = menuItems.find((m) => m.id === id);
+          return item ? { item, qty } : null;
+        })
+        .filter((x): x is { item: PosMenuItem; qty: number } => x !== null),
+    [cart, menuItems],
+  );
+
+  const subtotalPaise = cartEntries.reduce(
+    (sum, e) => sum + e.item.pricePaise * e.qty,
+    0,
+  );
+  const gstPaise = Math.round(subtotalPaise * 0.05);
+  const grandTotalPaise = subtotalPaise + gstPaise;
+
+  function updateQty(id: string, delta: number) {
+    setCart((prev) => {
+      const next = (prev[id] ?? 0) + delta;
+      if (next <= 0) {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      }
+      return { ...prev, [id]: next };
+    });
+  }
+
+  async function submitOrder(settleNow: boolean) {
+    if (cartEntries.length === 0) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/dashboard/pos/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderType,
+          tableId: orderType === "DINE_IN" ? selectedTableId : undefined,
+          guestName: guestName || "Walk-In Guest",
+          couponCode: couponCode || undefined,
+          paymentMethod: settleNow ? paymentMethod : "UNPAID",
+          settleNow,
+          items: cartEntries.map((e) => ({ menuItemId: e.item.id, quantity: e.qty })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to process order");
+        return;
+      }
+
+      const tableLabel =
+        orderType === "DINE_IN"
+          ? tables.find((t) => t.id === selectedTableId)?.label ?? "Table"
+          : orderType;
+
+      setReceipt({
+        invoiceNumber: data.order.invoiceNumber ?? "INV-POS",
+        guestName: data.order.guestName,
+        orderType,
+        tableLabel,
+        paymentMethod: settleNow ? paymentMethod : "UNPAID (KOT)",
+        subtotalPaise: data.order.subtotalPaise,
+        taxPaise: data.order.taxPaise,
+        discountPaise: data.order.discountPaise,
+        totalPaise: data.order.totalPaise,
+        items: data.order.items,
+      });
+
+      setCart({});
+      setCouponCode("");
+      router.refresh();
+    } catch {
+      setError("Network error");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4 p-6">
+      {/* Visual Table Floor Plan Strip */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+            Floor Plan &amp; Order Mode
+          </p>
+          <div className="flex gap-1.5 rounded-xl bg-stone-100 p-1">
+            {(["DINE_IN", "TAKEAWAY", "DELIVERY"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setOrderType(mode)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  orderType === mode
+                    ? "bg-stone-900 text-white"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                {mode.replace("_", " ")}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {orderType === "DINE_IN" && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {tables.map((t) => {
+              const isSelected = t.id === selectedTableId;
+              const isOccupied = t.openSessionId !== null;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedTableId(t.id)}
+                  className={`flex min-w-[120px] flex-col items-start rounded-xl border px-3.5 py-2 text-left transition ${
+                    isSelected
+                      ? "border-stone-900 bg-stone-900 text-white"
+                      : isOccupied
+                        ? "border-amber-300 bg-amber-50 text-amber-950"
+                        : "border-emerald-200 bg-emerald-50/70 text-emerald-950 hover:border-emerald-400"
+                  }`}
+                >
+                  <span className="text-xs font-bold">{t.label}</span>
+                  <span
+                    className={`mt-0.5 text-[11px] font-medium ${
+                      isSelected
+                        ? "text-amber-300"
+                        : isOccupied
+                          ? "text-amber-700"
+                          : "text-emerald-700"
+                    }`}
+                  >
+                    {isOccupied ? `Occupied • ${formatPaiseToInr(t.runningTotalPaise)}` : "Available"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 2-Column POS Workspace */}
+      <div className="grid gap-6 lg:grid-cols-12 print:hidden">
+        {/* Left: Menu Catalog */}
+        <div className="space-y-4 lg:col-span-7">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search dishes, coffee, snacks..."
+                className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  selectedCategory === cat
+                    ? "bg-stone-900 text-white"
+                    : "border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredItems.map((item) => {
+              const qty = cart[item.id] ?? 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => updateQty(item.id, 1)}
+                  className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                    qty > 0
+                      ? "border-amber-500 bg-amber-50/50 shadow-xs"
+                      : "border-stone-200 bg-white hover:border-stone-300"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-block h-3 w-3 rounded-xs border p-0.5 ${
+                          item.isVeg ? "border-emerald-600" : "border-red-600"
+                        }`}
+                      >
+                        <span
+                          className={`block h-full w-full rounded-full ${
+                            item.isVeg ? "bg-emerald-600" : "bg-red-600"
+                          }`}
+                        />
+                      </span>
+                      {qty > 0 && (
+                        <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                          x{qty}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 font-semibold text-stone-900">{item.name}</p>
+                    <p className="text-[11px] text-stone-500">{item.category}</p>
+                  </div>
+                  <p className="mt-3 text-sm font-bold text-stone-900">
+                    {formatPaiseToInr(item.pricePaise)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: Current Bill & Settlement */}
+        <div className="lg:col-span-5">
+          <div className="sticky top-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-stone-900">Current Bill</h2>
+                <p className="text-xs text-stone-500">
+                  {orderType === "DINE_IN"
+                    ? tables.find((t) => t.id === selectedTableId)?.label ?? "Select Table"
+                    : orderType}
+                </p>
+              </div>
+              {cartEntries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart({})}
+                  className="text-xs font-medium text-red-600 hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
+              {cartEntries.length === 0 ? (
+                <p className="py-8 text-center text-xs text-stone-400">
+                  Tap menu items on the left to build a bill.
+                </p>
+              ) : (
+                cartEntries.map(({ item, qty }) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-stone-900">{item.name}</p>
+                      <p className="text-xs text-stone-500">
+                        {formatPaiseToInr(item.pricePaise)} each
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 rounded-lg bg-stone-100 px-1.5 py-1">
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item.id, -1)}
+                        className="p-0.5 text-stone-700 hover:text-stone-950"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="min-w-5 text-center text-xs font-bold">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item.id, 1)}
+                        className="p-0.5 text-stone-700 hover:text-stone-950"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="w-16 text-right font-semibold text-stone-900">
+                      {formatPaiseToInr(item.pricePaise * qty)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-4 space-y-2 border-t border-stone-100 pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Guest Name"
+                  className="rounded-xl border border-stone-200 px-3 py-1.5 text-xs outline-none focus:border-amber-500"
+                />
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Coupon Code"
+                  className="rounded-xl border border-stone-200 px-3 py-1.5 font-mono text-xs uppercase outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="space-y-1 pt-2 text-xs text-stone-600">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>{formatPaiseToInr(subtotalPaise)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>GST (5% — CGST 2.5% + SGST 2.5%)</span>
+                  <span>{formatPaiseToInr(gstPaise)}</span>
+                </div>
+                <div className="flex justify-between border-t border-stone-100 pt-1.5 text-base font-bold text-stone-900">
+                  <span>Grand Total</span>
+                  <span>{formatPaiseToInr(grandTotalPaise)}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 pt-2">
+                {(
+                  [
+                    { id: "UPI", label: "UPI", icon: Smartphone },
+                    { id: "CASH", label: "Cash", icon: Banknote },
+                    { id: "CARD", label: "Card", icon: CreditCard },
+                  ] as const
+                ).map((pm) => {
+                  const Icon = pm.icon;
+                  return (
+                    <button
+                      key={pm.id}
+                      type="button"
+                      onClick={() => setPaymentMethod(pm.id)}
+                      className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-semibold transition ${
+                        paymentMethod === pm.id
+                          ? "border-stone-900 bg-stone-900 text-white"
+                          : "border-stone-200 text-stone-600 hover:bg-stone-50"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {pm.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {error && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {error}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={submitting || cartEntries.length === 0}
+                  onClick={() => void submitOrder(false)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white py-2.5 text-xs font-bold text-stone-900 hover:bg-stone-50 disabled:opacity-50"
+                >
+                  <ChefHat className="h-4 w-4 text-amber-600" />
+                  Fire KOT
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting || cartEntries.length === 0}
+                  onClick={() => void submitOrder(true)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Settle &amp; Bill
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Printable Receipt Modal / Section */}
+      {receipt && (
+        <div className="mx-auto max-w-sm rounded-2xl border border-stone-300 bg-white p-6 font-mono text-xs shadow-sm">
+          <div className="text-center">
+            <p className="text-sm font-bold uppercase">{restaurantName}</p>
+            {restaurantAddress && <p className="text-[11px] text-stone-600">{restaurantAddress}</p>}
+            {restaurantPhone && <p className="text-[11px] text-stone-600">Ph: {restaurantPhone}</p>}
+            {restaurantGstNumber && (
+              <p className="text-[11px] font-semibold text-stone-700">GSTIN: {restaurantGstNumber}</p>
+            )}
+            <p className="mt-1 text-stone-500">Tax Invoice • {receipt.invoiceNumber}</p>
+            <p className="mt-1 text-stone-600">
+              {receipt.tableLabel} • {receipt.guestName}
+            </p>
+          </div>
+          <div className="my-3 border-y border-dashed border-stone-300 py-2 space-y-1">
+            {receipt.items.map((i, idx) => (
+              <div key={idx} className="flex justify-between">
+                <span>
+                  {i.quantity}x {i.name}
+                </span>
+                <span>{formatPaiseToInr(i.unitPaise * i.quantity)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <div className="flex justify-between">
+              <span>Subtotal</span>
+              <span>{formatPaiseToInr(receipt.subtotalPaise)}</span>
+            </div>
+            {receipt.discountPaise > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Discount</span>
+                <span>-{formatPaiseToInr(receipt.discountPaise)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span>GST (5%)</span>
+              <span>{formatPaiseToInr(receipt.taxPaise)}</span>
+            </div>
+            <div className="flex justify-between border-t border-stone-200 pt-1 text-sm font-bold">
+              <span>Total ({receipt.paymentMethod})</span>
+              <span>{formatPaiseToInr(receipt.totalPaise)}</span>
+            </div>
+          </div>
+          <div className="mt-4 flex gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-stone-900 py-2 font-sans text-xs font-semibold text-white"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print Receipt
+            </button>
+            <button
+              type="button"
+              onClick={() => setReceipt(null)}
+              className="rounded-xl border border-stone-300 px-3 py-2 font-sans text-xs font-semibold text-stone-700"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
