@@ -8,6 +8,11 @@ import {
   optionalIndianPhoneSchema,
   optionalGstinSchema,
 } from "@/lib/validators/common";
+import {
+  isLiveEmailConfigured,
+  isLivePhoneConfigured,
+  wasRecentlyVerified,
+} from "@/server/services/verification.service";
 
 const registerSchema = z.object({
   restaurantName: z.string().trim().min(2, "Restaurant name must be at least 2 characters").max(80),
@@ -54,6 +59,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const emailVerified = await wasRecentlyVerified("EMAIL", email, 30);
+  if (isLiveEmailConfigured() && !emailVerified) {
+    return NextResponse.json(
+      { error: "Please verify your email address with the 6-digit OTP first." },
+      { status: 400 },
+    );
+  }
+
+  const phoneVerified = parsed.data.phone
+    ? await wasRecentlyVerified("PHONE", parsed.data.phone, 30)
+    : false;
+  if (parsed.data.phone && isLivePhoneConfigured() && !phoneVerified) {
+    return NextResponse.json(
+      { error: "Please verify your mobile number with the 6-digit OTP first." },
+      { status: 400 },
+    );
+  }
+
   const baseSlug = toSlug(parsed.data.restaurantName);
   const slugTaken = await db.restaurant.findUnique({ where: { slug: baseSlug }, select: { id: true } });
   const slug = slugTaken
@@ -85,6 +108,8 @@ export async function POST(req: NextRequest) {
         email,
         name: parsed.data.ownerName,
         passwordHash: hashPassword(parsed.data.password),
+        emailVerifiedAt: emailVerified ? new Date() : null,
+        phoneVerifiedAt: phoneVerified ? new Date() : null,
       },
       select: { id: true },
     });
