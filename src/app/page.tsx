@@ -17,6 +17,7 @@ import { RepeatGuestGrowth } from "@/components/landing/repeat-guest-growth";
 import { OrderJourney } from "@/components/landing/order-journey";
 import { FiveProducts } from "@/components/landing/five-products";
 import { ProductsSolutionsTabs } from "@/components/landing/products-solutions-tabs";
+import { LandingFooter } from "@/components/landing/footer";
 
 const MODULES = [
   "GST Billing",
@@ -193,6 +194,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Professional Glassmorphic Footer */}
+      <LandingFooter />
     </div>
   );
 }
