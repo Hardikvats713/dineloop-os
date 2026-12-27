@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { UtensilsCrossed, ArrowLeft } from "lucide-react";
+import { normalizeIndianPhoneE164 } from "@/lib/phone";
+import { isValidEmail, isValidGstin } from "@/lib/validators/common";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -20,6 +22,20 @@ export default function RegisterPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!isValidEmail(email)) {
+      setError("Enter a valid email address (e.g. owner@restaurant.in)");
+      return;
+    }
+    if (phone.trim() && !normalizeIndianPhoneE164(phone)) {
+      setError("Enter a valid 10-digit Indian mobile number (starts with 6–9)");
+      return;
+    }
+    if (!isValidGstin(gstNumber)) {
+      setError("Enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5)");
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {

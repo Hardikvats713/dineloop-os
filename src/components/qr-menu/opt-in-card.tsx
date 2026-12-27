@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Gift, CheckCircle2, Sparkles } from "lucide-react";
+import { normalizeIndianPhoneE164 } from "@/lib/phone";
 
 interface OptInCardProps {
   restaurantSlug: string;
@@ -28,6 +29,12 @@ export function OptInCard({ restaurantSlug, restaurantName, tableToken }: OptInC
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!normalizeIndianPhoneE164(phone)) {
+      setError("Enter a valid 10-digit Indian WhatsApp number (starts with 6–9)");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -46,7 +53,10 @@ export function OptInCard({ restaurantSlug, restaurantName, tableToken }: OptInC
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not claim offer. Please check your details.");
+        const phoneErr = data.details?.phone?.[0];
+        const nameErr = data.details?.name?.[0];
+        const dobErr = data.details?.dob?.[0];
+        setError(phoneErr || nameErr || dobErr || data.error || "Could not claim offer. Please check your details.");
         return;
       }
 

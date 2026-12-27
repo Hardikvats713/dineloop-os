@@ -3,11 +3,12 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { getSession } from "@/server/auth";
 import { hashPassword } from "@/lib/auth";
+import { emailSchema } from "@/lib/validators/common";
 
 const addStaffSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  email: z.string().email(),
-  password: z.string().min(6).max(80),
+  name: z.string().trim().min(2, "Staff name must be at least 2 characters").max(80),
+  email: emailSchema,
+  password: z.string().min(6, "Password must be at least 6 characters").max(80),
   role: z.enum(["MANAGER", "STAFF"]),
 });
 
@@ -29,7 +30,8 @@ export async function POST(req: NextRequest) {
 
   const parsed = addStaffSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Valid name, email, password, and role required" }, { status: 400 });
+    const firstErr = parsed.error.issues[0]?.message ?? "Valid name, email, password, and role required";
+    return NextResponse.json({ error: firstErr }, { status: 400 });
   }
 
   const email = parsed.data.email.toLowerCase();

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Settings, UserPlus, CheckCircle2, ExternalLink } from "lucide-react";
+import { normalizeIndianPhoneE164 } from "@/lib/phone";
+import { isValidEmail, isValidGstin } from "@/lib/validators/common";
 
 interface StaffMemberRow {
   id: string;
@@ -38,6 +40,7 @@ export function SettingsPanel({
   const [timezone, setTimezone] = useState(restaurant.timezone);
   const [whatsappPhoneId, setWhatsappPhoneId] = useState(restaurant.whatsappPhoneId ?? "");
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   const [members, setMembers] = useState(initialMembers);
   const [staffName, setStaffName] = useState("");
@@ -49,6 +52,17 @@ export function SettingsPanel({
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault();
     setSavedMsg(null);
+    setSettingsError(null);
+
+    if (phone.trim() && !normalizeIndianPhoneE164(phone)) {
+      setSettingsError("Enter a valid 10-digit Indian mobile number (starts with 6–9)");
+      return;
+    }
+    if (!isValidGstin(gstNumber)) {
+      setSettingsError("Enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5)");
+      return;
+    }
+
     const res = await fetch("/api/dashboard/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -61,14 +75,21 @@ export function SettingsPanel({
         whatsappPhoneId,
       }),
     });
+    const data = await res.json();
     if (res.ok) {
       setSavedMsg("Restaurant details saved.");
+    } else {
+      setSettingsError(data.error || "Could not save restaurant details");
     }
   }
 
   async function addStaff(e: React.FormEvent) {
     e.preventDefault();
     setStaffError(null);
+    if (!isValidEmail(staffEmail)) {
+      setStaffError("Enter a valid staff email address");
+      return;
+    }
     const res = await fetch("/api/dashboard/staff", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -189,6 +210,12 @@ export function SettingsPanel({
               />
             </div>
           </div>
+
+          {settingsError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {settingsError}
+            </p>
+          )}
 
           {savedMsg && (
             <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">

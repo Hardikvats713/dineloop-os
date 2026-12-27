@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { getSession } from "@/server/auth";
+import {
+  optionalIndianPhoneSchema,
+  optionalGstinSchema,
+} from "@/lib/validators/common";
 
 const settingsSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().max(24).optional(),
+  name: z.string().trim().min(2, "Restaurant name must be at least 2 characters").max(80),
+  phone: optionalIndianPhoneSchema,
   address: z.string().trim().max(200).optional(),
-  gstNumber: z.string().trim().max(32).optional(),
+  gstNumber: optionalGstinSchema,
   timezone: z.string().trim().min(3).max(60),
   whatsappPhoneId: z.string().trim().max(80).optional(),
 });
@@ -30,7 +34,8 @@ export async function PATCH(req: NextRequest) {
 
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid settings" }, { status: 400 });
+    const firstErr = parsed.error.issues[0]?.message ?? "Invalid settings";
+    return NextResponse.json({ error: firstErr }, { status: 400 });
   }
 
   await db.restaurant.update({

@@ -3,15 +3,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { hashPassword, SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
+import {
+  emailSchema,
+  optionalIndianPhoneSchema,
+  optionalGstinSchema,
+} from "@/lib/validators/common";
 
 const registerSchema = z.object({
-  restaurantName: z.string().trim().min(2, "Restaurant name is required").max(80),
-  ownerName: z.string().trim().min(2, "Your name is required").max(80),
-  email: z.string().trim().email("Valid email is required"),
+  restaurantName: z.string().trim().min(2, "Restaurant name must be at least 2 characters").max(80),
+  ownerName: z.string().trim().min(2, "Owner name must be at least 2 characters").max(80),
+  email: emailSchema,
   password: z.string().min(6, "Password must be at least 6 characters").max(80),
-  phone: z.string().trim().max(24).optional(),
+  phone: optionalIndianPhoneSchema,
   address: z.string().trim().max(200).optional(),
-  gstNumber: z.string().trim().max(32).optional(),
+  gstNumber: optionalGstinSchema,
 });
 
 function toSlug(name: string): string {
@@ -33,8 +38,9 @@ export async function POST(req: NextRequest) {
 
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {
+    const firstErr = parsed.error.issues[0]?.message ?? "Please check your registration details";
     return NextResponse.json(
-      { error: "Please check your registration details", details: parsed.error.flatten().fieldErrors },
+      { error: firstErr, details: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }
