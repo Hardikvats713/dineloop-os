@@ -24,9 +24,9 @@ const GROWTH_STATS = [
 
 export function RepeatGuestGrowth() {
   return (
-    <section id="growth" className="relative z-10 py-10">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-white/85 bg-white/65 p-7 shadow-[0_24px_60px_-16px_rgba(79,70,229,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl sm:p-10">
+    <section id="growth" className="relative z-10 py-8 sm:py-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="relative overflow-hidden rounded-3xl border border-white/85 bg-white/65 p-5 shadow-[0_24px_60px_-16px_rgba(79,70,229,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl sm:p-10">
           {/* Decorative glow */}
           <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-gradient-to-br from-rose-300/30 via-indigo-300/25 to-emerald-300/30 blur-3xl" />
 
@@ -49,7 +49,7 @@ export function RepeatGuestGrowth() {
                 Every table QR scan captures your guest&apos;s WhatsApp number and birthday automatically—so DineLoop brings them back on slow weekdays without paying aggregator commissions.
               </p>
 
-              <div className="mt-6 grid grid-cols-3 gap-3">
+              <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
                 {GROWTH_STATS.map((stat) => {
                   const Icon = stat.icon;
                   return (
@@ -89,8 +89,8 @@ export function RepeatGuestGrowth() {
 
             {/* Right visual retention funnel bars */}
             <div className="lg:col-span-6">
-              <div className="rounded-3xl border border-white/90 bg-white/80 p-6 shadow-[0_16px_40px_rgba(15,23,42,0.08)] backdrop-blur-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="rounded-3xl border border-white/90 bg-white/80 p-4 shadow-[0_16px_40px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                     Automated Retention Loop
                   </span>
@@ -102,7 +102,7 @@ export function RepeatGuestGrowth() {
                 <div className="mt-5 space-y-5">
                   {GROWTH_BARS.map((bar) => (
                     <div key={bar.label}>
-                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs">
                         <span className="font-bold text-slate-800">{bar.label}</span>
                         <span className="font-extrabold text-slate-900">{bar.stat}</span>
                       </div>
@@ -116,7 +116,7 @@ export function RepeatGuestGrowth() {
                   ))}
                 </div>
 
-                <div className="mt-6 flex items-center justify-between rounded-2xl bg-gradient-to-r from-indigo-50 via-white to-emerald-50 px-4 py-3 text-xs">
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-50 via-white to-emerald-50 px-4 py-3 text-xs">
                   <span className="font-semibold text-slate-600">Avg extra repeat revenue / cafe</span>
                   <span className="text-sm font-black text-emerald-700">₹48,000+ / mo</span>
                 </div>

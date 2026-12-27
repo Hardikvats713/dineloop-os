@@ -135,9 +135,9 @@ export function ProductsSolutionsTabs() {
 
   return (
     <section id="products" className="relative z-10 py-14">
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Changing / Rotating Spotlight Bar in Middle of Page */}
-        <div className="mx-auto mb-8 flex max-w-2xl items-center justify-center gap-2.5 rounded-2xl border border-white/85 bg-white/65 px-5 py-3 text-center shadow-[0_8px_30px_rgba(79,70,229,0.08)] backdrop-blur-xl">
+        <div className="mx-auto mb-8 flex max-w-2xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/85 bg-white/65 px-4 py-2.5 text-center shadow-[0_8px_30px_rgba(79,70,229,0.08)] backdrop-blur-xl sm:px-5 sm:py-3">
           <Sparkles className="h-4 w-4 shrink-0 text-orange-500" />
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Now Live:

@@ -49,7 +49,7 @@ export function Hero3dPos() {
     <div
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative mx-auto w-full max-w-xl pb-8 pt-24"
+      className="relative mx-auto w-full max-w-xl pb-6 pt-20 sm:pb-8 sm:pt-24"
       style={{ perspective: "1200px" }}
     >
       {/* Ambient glow behind 3D stage */}
@@ -64,7 +64,7 @@ export function Hero3dPos() {
       >
         {/* 3D Magic Character + Wand + Popping Discount Burst ON TOP of POS */}
         <div
-          className="animate-magic-bob pointer-events-none absolute -top-24 left-1/2 z-30 flex items-end gap-2"
+          className="animate-magic-bob pointer-events-none absolute -top-20 left-1/2 z-30 flex origin-bottom scale-[0.78] items-end gap-2 sm:-top-24 sm:scale-100"
           style={{ transformStyle: "preserve-3d" }}
         >
           {/* Floating 3D Popping Discount Card from Magic */}
@@ -124,26 +124,26 @@ export function Hero3dPos() {
 
         {/* Main Frosted Glass POS Terminal */}
         <div
-          className="rounded-3xl border border-white/80 bg-white/65 p-5 shadow-[0_24px_60px_-15px_rgba(79,70,229,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl"
+          className="rounded-3xl border border-white/80 bg-white/65 p-4 shadow-[0_24px_60px_-15px_rgba(79,70,229,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl sm:p-5"
           style={{ transform: "translateZ(20px)" }}
         >
-          <div className="flex items-center justify-between border-b border-slate-200/60 pb-3.5">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-400 shadow-xs" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-xs" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-xs" />
-              <span className="ml-2 text-xs font-extrabold tracking-tight text-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-rose-400 shadow-xs" />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400 shadow-xs" />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-xs" />
+              <span className="ml-1 truncate text-xs font-extrabold tracking-tight text-slate-800 sm:ml-2">
                 Brew House Cafe — Master POS
               </span>
             </div>
-            <span className="rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 sm:text-[11px]">
               ● Live Sync
             </span>
           </div>
 
           {/* 3D Glass KPI Tiles */}
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-white/80 bg-gradient-to-br from-indigo-500/10 to-white/80 p-3.5 shadow-sm backdrop-blur-md">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            <div className="col-span-2 rounded-2xl border border-white/80 bg-gradient-to-br from-indigo-500/10 to-white/80 p-3.5 shadow-sm backdrop-blur-md sm:col-span-1">
               <p className="text-[11px] font-bold text-indigo-700">Today&apos;s Sales</p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">₹28,450</p>
               <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-emerald-600">
@@ -167,23 +167,23 @@ export function Hero3dPos() {
           </div>
 
           {/* Live KOT Glass List */}
-          <div className="mt-4 rounded-2xl border border-white/70 bg-white/55 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+          <div className="mt-4 rounded-2xl border border-white/70 bg-white/55 p-3.5 backdrop-blur-md sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
               <span>Live Kitchen Display (KDS)</span>
               <span className="text-indigo-600">5% GST Auto</span>
             </div>
             <div className="mt-3 space-y-2">
-              <div className="flex items-center justify-between rounded-xl border border-white/90 bg-white/85 px-3 py-2 text-xs shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-white/90 bg-white/85 px-3 py-2 text-xs shadow-xs">
                 <span className="font-bold text-slate-900">Table 2 • Aarav</span>
                 <span className="text-slate-500">2x Hazelnut Cold Brew</span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 sm:text-xs">
                   PREPARING
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-white/90 bg-white/85 px-3 py-2 text-xs shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-white/90 bg-white/85 px-3 py-2 text-xs shadow-xs">
                 <span className="font-bold text-slate-900">Table 4 • Priya</span>
                 <span className="text-slate-500">1x Truffle Croissant</span>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 sm:text-xs">
                   READY
                 </span>
               </div>

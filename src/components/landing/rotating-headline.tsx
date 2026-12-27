@@ -55,19 +55,19 @@ export function RotatingHeadline() {
   const Icon = current.icon;
 
   return (
-    <span className="inline-flex h-[52px] items-center sm:h-[60px]">
+    <span className="inline-flex h-[48px] max-w-full items-center sm:h-[60px]">
       <span
-        className={`inline-flex items-center gap-2.5 whitespace-nowrap rounded-2xl border bg-white/85 px-4 py-2 shadow-md backdrop-blur-xl transition-all duration-250 ease-out ${current.ring} ${
+        className={`inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-2xl border bg-white/85 px-3 py-1.5 shadow-md backdrop-blur-xl transition-all duration-250 ease-out sm:gap-2.5 sm:px-4 sm:py-2 ${current.ring} ${
           visible ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"
         }`}
       >
         <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-xs sm:h-8 sm:w-8 ${current.gradient}`}
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-xs sm:h-8 sm:w-8 ${current.gradient}`}
         >
           <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </span>
         <span
-          className={`bg-gradient-to-r bg-clip-text text-xl font-extrabold tracking-tight text-transparent sm:text-2xl lg:text-3xl ${current.gradient}`}
+          className={`truncate bg-gradient-to-r bg-clip-text text-lg font-extrabold tracking-tight text-transparent sm:text-2xl lg:text-3xl ${current.gradient}`}
         >
           {current.text}
         </span>

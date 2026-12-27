@@ -89,7 +89,7 @@ export function FiveProducts() {
 
   return (
     <section id="five-products" className="relative z-10 py-14">
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="text-center">
           <span className="text-xs font-bold uppercase tracking-widest text-indigo-600">
             Five Products
@@ -127,7 +127,7 @@ export function FiveProducts() {
         </div>
 
         {/* Screen Detail Glass Card */}
-        <div className="mt-8 grid items-center gap-8 rounded-3xl border border-white/85 bg-white/65 p-8 shadow-[0_20px_50px_rgba(31,38,135,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl lg:grid-cols-12">
+        <div className="mt-8 grid items-center gap-6 rounded-3xl border border-white/85 bg-white/65 p-5 shadow-[0_20px_50px_rgba(31,38,135,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl sm:gap-8 sm:p-8 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-orange-500 text-white shadow-md">
               <Icon className="h-5 w-5" />
@@ -147,7 +147,7 @@ export function FiveProducts() {
             {current.previewItems.map((row) => (
               <div
                 key={row.left}
-                className="flex items-center justify-between rounded-2xl border border-white/90 bg-white/85 px-4 py-3.5 shadow-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/90 bg-white/85 px-4 py-3 shadow-xs sm:py-3.5"
               >
                 <span className="text-sm font-bold text-slate-800">{row.left}</span>
                 <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${row.badge}`}>

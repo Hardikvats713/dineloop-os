@@ -2,6 +2,7 @@ import Link from "next/link";
 import { UtensilsCrossed, MonitorSmartphone, QrCode } from "lucide-react";
 import { requireTenantSession } from "@/server/auth";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
+import { MobileNavDrawer } from "@/components/dashboard/mobile-nav-drawer";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -47,12 +48,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Frosted Top Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/80 bg-white/70 px-6 shadow-[0_4px_20px_rgba(15,23,42,0.03)] backdrop-blur-xl print:hidden">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/80 bg-white/70 px-4 shadow-[0_4px_20px_rgba(15,23,42,0.03)] backdrop-blur-xl sm:px-6 print:hidden">
           <div className="flex items-center gap-2.5 md:hidden">
+            <MobileNavDrawer role={session.role} />
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xs">
               <UtensilsCrossed className="h-4 w-4" />
             </div>
-            <span className="font-extrabold text-slate-900">DineLoop OS</span>
+            <span className="font-extrabold text-slate-900">DineLoop</span>
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
@@ -72,14 +74,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </Link>
             <Link
               href="/dashboard/pos"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-orange-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-orange-500 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 sm:px-4"
             >
               <MonitorSmartphone className="h-3.5 w-3.5" />
-              Open POS
+              <span>POS</span>
             </Link>
-            <div className="md:hidden">
-              <LogoutButton />
-            </div>
           </div>
         </header>
 
