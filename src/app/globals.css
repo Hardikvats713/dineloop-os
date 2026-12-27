@@ -1,88 +1,38 @@
 @import "tailwindcss";
 
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) translateZ(56px);
-  }
-  50% {
-    transform: translateY(-8px) translateZ(56px);
-  }
+:root {
+  color-scheme: light;
+  --page: #f7f5f0;
+  --ink: #242720;
+  --muted: #6e7167;
+  --accent: #a9573b;
+  --line: #e6e2d9;
 }
 
-@keyframes floatReverse {
-  0%, 100% {
-    transform: translateY(0px) translateZ(44px);
-  }
-  50% {
-    transform: translateY(8px) translateZ(44px);
-  }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
 }
 
-@keyframes magicBob {
-  0%, 100% {
-    transform: translateX(-50%) translateY(0px) translateZ(78px) rotate(-2deg);
-  }
-  50% {
-    transform: translateX(-50%) translateY(-10px) translateZ(84px) rotate(2deg);
-  }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-feature-settings: "ss01" on;
+  text-rendering: optimizeLegibility;
 }
 
-@keyframes wandWave {
-  0%, 100% {
-    transform: rotate(-18deg);
+::selection {
+  background: #e7c8b8;
+  color: #282c25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  50% {
-    transform: rotate(14deg);
-  }
-}
-
-@keyframes sparklePop {
-  0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.75) translateY(0px);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2) translateY(-6px);
-  }
-}
-
-@keyframes offerPop {
-  0% {
-    opacity: 0;
-    transform: translateY(8px) scale(0.92);
-  }
-  15%, 85% {
-    opacity: 1;
-    transform: translateY(0px) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.96);
-  }
-}
-
-.animate-float-slow {
-  animation: floatSlow 5.5s ease-in-out infinite;
-}
-
-.animate-float-reverse {
-  animation: floatReverse 6.5s ease-in-out infinite;
-}
-
-.animate-magic-bob {
-  animation: magicBob 3.6s ease-in-out infinite;
-}
-
-.animate-wand-wave {
-  transform-origin: bottom left;
-  animation: wandWave 1.8s ease-in-out infinite;
-}
-
-.animate-sparkle-pop {
-  animation: sparklePop 1.9s ease-in-out infinite;
-}
-
-.animate-offer-pop {
-  animation: offerPop 2.8s ease-in-out infinite;
 }
